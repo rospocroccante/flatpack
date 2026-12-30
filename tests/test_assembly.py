@@ -316,6 +316,15 @@ def test_3mf(tmp_path):
     assert [s.pieces for s in plan(pieces)] == [[0], [1]]
 
 
+def nested(objects):
+    """A 3MF of objects that are made of other objects. Number 1 is the first of the list."""
+    listed = ''.join(
+        f'<object id="{n}"><components>{"".join(f"<component objectid='{i}'/>" for i in inside)}</components></object>'
+        for n, inside in enumerate(objects, 1)
+    )
+    return f'<model><resources>{listed}</resources><build><item objectid="{len(objects)}"/></build></model>'
+
+
 @pytest.mark.parametrize(
     'name, content, said',
     [
@@ -327,6 +336,9 @@ def test_3mf(tmp_path):
             'keeps its parts in several files',
         ),
         (None, 'hello', 'cannot read'),
+        ('3D/3dmodel.model', '<!DOCTYPE model [<!ENTITY a "aaaa">]><model>&a;</model>'.encode('utf-16'), 'not a plain'),
+        ('3D/3dmodel.model', nested([(1, 1)]), 'inside itself'),
+        ('3D/3dmodel.model', nested([(n - 1, n - 1) for n in range(1, 40)]), 'too large'),
     ],
 )
 def test_a_3mf_that_cannot_be_read(tmp_path, name, content, said):

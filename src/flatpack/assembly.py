@@ -12,7 +12,9 @@ import struct
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
+from xml.parsers import expat
 
 import cadquery as cq
 import cv2
@@ -24,6 +26,7 @@ from .lineart import Part, _fill
 AXES = [(0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)]
 VIEWS = [(a, e) for e in (24, -24, 52) for a in (-52, 38, -142, 128)]  # the first one is the usual one
 CELLS = 160  # grid cells on the long side of a pair of pieces
+MOST = 20_000_000  # triangles in one .3mf: a tiny file can claim to hold billions
 
 
 @dataclass
@@ -513,16 +516,40 @@ def _from_stl(path):
 
 def _from_3mf(path):
     """The objects on the plate of a 3MF. An object made of several others stays one piece."""
+
+    def refuse(*_):  # a DOCTYPE is never in a real 3MF, and what it declares can grow without end
+        raise ValueError(f'{path} is not a plain 3MF')
+
     try:
         with zipfile.ZipFile(path) as z:
-            text = z.read(next(n for n in z.namelist() if n.lower().endswith('.model')))
-        if b'<!DOCTYPE' in text or b'<!ENTITY' in text:  # never in a real 3MF, and a way to blow up the parser
-            raise ValueError(f'{path} is not a plain 3MF')
+            model = next(i for i in z.infolist() if i.filename.lower().endswith('.model'))
+            if model.file_size > 100 * MOST:  # bytes, and a triangle takes fewer than 100
+                raise ValueError(f'{path} is too large')
+            text = z.read(model)
+        plain = expat.ParserCreate()
+        plain.StartDoctypeDeclHandler = refuse
+        plain.Parse(text, True)
         root = ET.fromstring(text)
-    except (zipfile.BadZipFile, StopIteration, ET.ParseError):
+    except (zipfile.BadZipFile, StopIteration, ET.ParseError, expat.ExpatError):
         raise ValueError(f'cannot read {path}') from None
     unit = {'micron': 0.001, 'centimeter': 10, 'inch': 25.4, 'foot': 304.8, 'meter': 1000}.get(root.get('unit'), 1)
     objects = {o.get('id'): o for o in root.iterfind('{*}resources/{*}object')}
+
+    items = root.findall('{*}build/{*}item')
+
+    @cache
+    def weight(own):
+        """How many triangles and objects an object holds, with all that is inside it."""
+        if own not in objects:
+            return 1
+        inside = sum(weight(c.get('objectid')) for c in objects[own].iterfind('{*}components/{*}component'))
+        return 1 + inside + sum(1 for _ in objects[own].iterfind('{*}mesh/{*}triangles/{*}triangle'))
+
+    try:
+        if sum(weight(i.get('objectid')) for i in items) > MOST:
+            raise ValueError(f'{path} is too large')
+    except RecursionError:
+        raise ValueError(f'{path} has an object inside itself') from None
 
     def built(item):
         if any(k.endswith('}path') for k in item.attrib):
@@ -544,7 +571,7 @@ def _from_3mf(path):
         return v, np.concatenate([t + s for (_, t), s in zip(parts, start, strict=False)])
 
     out = []
-    for i, item in enumerate(root.iterfind('{*}build/{*}item')):
+    for i, item in enumerate(items):
         v, t = built(item)
         out.append(_Solid(*_welded(v * unit, t), clean(objects[item.get('objectid')].get('name') or ''), (i,), True))
     return out
