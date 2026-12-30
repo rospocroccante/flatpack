@@ -11,6 +11,7 @@ import cadquery as cq
 import numpy as np
 import pytest
 
+from flatpack import assembly
 from flatpack.assembly import load, plan
 
 
@@ -350,6 +351,27 @@ def test_a_3mf_that_cannot_be_read(tmp_path, name, content, said):
         file.write_text(content)
     with pytest.raises(ValueError, match=said):
         load(file)
+
+
+@pytest.mark.parametrize('copies, corners', [(1, 200), (5, 40)])
+def test_a_3mf_with_too_many_corners(tmp_path, monkeypatch, copies, corners):
+    monkeypatch.setattr(assembly, 'MOST', 100)
+    with zipfile.ZipFile(tmp_path / 'object.3mf', 'w') as z:
+        z.writestr(
+            '3D/3dmodel.model',
+            f'<model><resources><object id="1"><mesh><vertices>{"<vertex/>" * corners}</vertices></mesh></object>'
+            f'<object id="2"><components>{"<component objectid='1'/>" * copies}</components></object></resources>'
+            '<build><item objectid="2"/></build></model>',
+        )
+    with pytest.raises(ValueError, match='too large'):
+        load(tmp_path / 'object.3mf')
+
+
+def test_a_3mf_packed_in_another_way(tmp_path):
+    with zipfile.ZipFile(tmp_path / 'object.3mf', 'w', zipfile.ZIP_BZIP2) as z:
+        z.writestr('3D/3dmodel.model', '<model/>')
+    with pytest.raises(ValueError, match='not a plain'):
+        load(tmp_path / 'object.3mf')
 
 
 def test_nothing_to_load(tmp_path):

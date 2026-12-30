@@ -26,7 +26,7 @@ from .lineart import Part, _fill
 AXES = [(0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)]
 VIEWS = [(a, e) for e in (24, -24, 52) for a in (-52, 38, -142, 128)]  # the first one is the usual one
 CELLS = 160  # grid cells on the long side of a pair of pieces
-MOST = 20_000_000  # triangles in one .3mf: a tiny file can claim to hold billions
+MOST = 3_000_000  # corners and triangles in one .3mf: a tiny file can claim to hold billions
 
 
 @dataclass
@@ -514,21 +514,36 @@ def _from_stl(path):
     return _Solid(v, t, clean(path.stem), (path.name,), True)
 
 
-def _from_3mf(path):
-    """The objects on the plate of a 3MF. An object made of several others stays one piece."""
+def _check(text, path):
+    """Reads through the text of a 3MF without keeping any of it, and refuses what would fill the memory."""
+    left = MOST
 
-    def refuse(*_):  # a DOCTYPE is never in a real 3MF, and what it declares can grow without end
+    def count(*_):
+        nonlocal left
+        left -= 1
+        if left < 0:
+            raise ValueError(f'{path} is too large')
+
+    def refuse(*_):  # never in a real 3MF, and what a DOCTYPE declares can grow without end
         raise ValueError(f'{path} is not a plain 3MF')
 
+    reader = expat.ParserCreate()
+    reader.StartElementHandler = count
+    reader.StartDoctypeDeclHandler = refuse
+    reader.Parse(text, True)
+
+
+def _from_3mf(path):
+    """The objects on the plate of a 3MF. An object made of several others stays one piece."""
     try:
         with zipfile.ZipFile(path) as z:
             model = next(i for i in z.infolist() if i.filename.lower().endswith('.model'))
-            if model.file_size > 100 * MOST:  # bytes, and a triangle takes fewer than 100
+            if model.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise ValueError(f'{path} is not a plain 3MF')
+            if model.file_size > 100 * MOST:  # bytes: a corner or a triangle takes fewer than 100
                 raise ValueError(f'{path} is too large')
             text = z.read(model)
-        plain = expat.ParserCreate()
-        plain.StartDoctypeDeclHandler = refuse
-        plain.Parse(text, True)
+        _check(text, path)
         root = ET.fromstring(text)
     except (zipfile.BadZipFile, StopIteration, ET.ParseError, expat.ExpatError):
         raise ValueError(f'cannot read {path}') from None
@@ -539,11 +554,11 @@ def _from_3mf(path):
 
     @cache
     def weight(own):
-        """How many triangles and objects an object holds, with all that is inside it."""
+        """How many corners and triangles an object has, with those of the objects inside it."""
         if own not in objects:
             return 1
         inside = sum(weight(c.get('objectid')) for c in objects[own].iterfind('{*}components/{*}component'))
-        return 1 + inside + sum(1 for _ in objects[own].iterfind('{*}mesh/{*}triangles/{*}triangle'))
+        return inside + sum(1 for _ in objects[own].iter())
 
     try:
         if sum(weight(i.get('objectid')) for i in items) > MOST:
