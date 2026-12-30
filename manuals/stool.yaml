@@ -1,0 +1,32 @@
+title: Fix a wobbly stool
+subtitle: Five minutes, one hexagon key.
+language: en
+
+objects:
+  stool: ../models/stool.step
+
+cover:
+  show: [stool]
+
+need:
+  - hexkey: {text: 6 mm key, size: 6}
+  - level: Spirit level
+
+steps:
+  - do: Put the stool on a flat floor and find the screw that is loose.
+    show: [stool]
+    names:
+      stool.screw_2: Often this one
+    rings: [stool.screw_1, stool.screw_2, stool.screw_3, stool.screw_4]
+
+  - do: Turn all four screws until they stop.
+    warn: Stop there, or the wood splits.
+    show:
+      - stool
+      - hexkey: {size: 6, grow: 2, turn: -40, into: stool.screw_2, by: tip, away: 70}
+
+  - do: Check it.
+    show:
+      - stool
+      - level: {on: stool, grow: 0.5}
+    ok: The bubble stands still between the lines when you sit down.

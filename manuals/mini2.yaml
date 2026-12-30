@@ -1,0 +1,275 @@
+# An example of a long manual. Brickgauge is a project of its own, linked in README.md.
+title: A wall measured by a drone
+subtitle: Brickgauge with a DJI Mini 2, an iPhone and a Mac. Do the steps in order and skip none.
+language: en-GB
+paper: A4
+
+cover:
+  view: [-66, 18]
+  show:
+    - wall: {width: 2600, height: 1700, sheet_height: 950, bricks: few}
+    - drone: {turn: 90, before: wall, gap: 900, at: [420, 0, 820], grow: 2.2}
+    - person: {before: wall, gap: 1100, at: [-1250, 0, 0], pose: hold, item: pendant, grow: 0.9}
+
+need:
+  - laptop: Mac that runs Xcode 26
+  - phone: {text: "iPhone, iOS 16 or later", scale: 0.75}
+  - remote: {text: Remote controller and its cable, phone: false}
+  - drone: Mini 2, battery full
+  - card: microSD card and card reader
+  - lightning: Cable from the Mac to the iPhone
+  - usb_c: USB-C cable from the Mac to the drone
+  - sheet: Printed sheet
+  - measure: Tape measure
+  - roll: Sticky tape
+  - screwdriver: Screwdriver of the drone
+  - crate: Box
+
+steps:
+  - section: At the computer
+
+  - do: Update the Mac, then get Xcode from the App Store. In its Settings, download iOS under Components and add your account under Apple Accounts.
+    wait: It is about 12 GB, on top of the update of the Mac.
+    show: [laptop]
+    screens: {laptop.screen: Xcode}
+
+  - do: In Apple Accounts open Manage Certificates, press + and choose Apple Development. The command prints your APPLE_TEAM.
+    run: security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject -nameopt multiline | awk '/organizationalUnitName/{print $3}'
+    show: [laptop]
+    screens: {laptop.screen: "+ Apple\nDevelopment"}
+
+  - do: On developer.dji.com create an app, type Mobile SDK, platform iOS. The Bundle Identifier is a name of your own, such as org.yourname.brickgauge.
+    warn: The key appears only after you have confirmed your e-mail address.
+    show: [laptop]
+    screens: {laptop.screen: App Key}
+
+  - do: In the brickgauge folder run the two commands. Then fill in the three lines in phone/Local.xcconfig.
+    run: |
+      phone/get-dji.sh
+      cp phone/Local.xcconfig.example phone/Local.xcconfig
+    show: [laptop]
+    screens: {laptop.screen: "BUNDLE_IDENTIFIER\nDJI_KEY\nAPPLE_TEAM"}
+
+  - do: Connect the iPhone to the Mac and tap Trust. In Settings, Privacy & Security, turn on Developer Mode. The iPhone restarts.
+    show: [phone]
+    screens: {phone.screen: "Developer\nMode"}
+
+  - do: In Xcode choose your iPhone and press Run. The first start of the app needs the internet, because DJI checks the key.
+    run: open phone/Brickgauge.xcodeproj
+    warn:
+      - If the iPhone blocks the app, allow it in Settings, General, VPN & Device Management.
+      - If the app asks for the local network, Bluetooth or your location, tap Allow.
+    wait: With a free Apple account the app works for 7 days. Then press Run again.
+    show:
+      - laptop
+      - phone: {lying: true, turn: -80, right_of: laptop, gap: 80, at: [0, -60, 0]}
+    link: [[laptop.usb_right, phone.lightning]]
+    screens: {laptop.screen: Run}
+
+  - do: Print the sheet at 100%. The two crosses at the top must be 150 mm apart.
+    run: uv run brickgauge sheet
+    view: top
+    show:
+      - sheet: {lying: true}
+      - measure: {into: sheet.cross_top_left, by: blade_start, away: 0}
+    names:
+      measure.blade: 150 mm
+
+  - do: Put the Mac and the iPhone on the same network. The hotspot of the iPhone will do. Point the camera of the iPhone at the code, open the link and tap Pair.
+    run: uv run brickgauge pair
+    warn: Whoever sees the code can steer the drone. Do not send it to anybody.
+    show:
+      - laptop
+      - phone: {before: laptop, gap: 140, at: [190, 0, 30]}
+    screens: {laptop.screen: qr, phone.screen: qr}
+
+  - section: Indoors, without propellers
+
+  - do: With the drone switched off, remove the propellers. There are two screws on each motor, eight in all.
+    show:
+      - drone: {propellers: false}
+      - propeller: {as: a, off: drone.motor_front_left, away: 50}
+      - propeller: {as: b, off: drone.motor_front_right, away: 50}
+      - propeller: {as: c, off: drone.motor_rear_left, away: 50}
+      - propeller: {as: d, off: drone.motor_rear_right, away: 50}
+
+  - do: With the drone switched off, take the microSD card out. Copy the photos to the Mac, empty the card and put it back in the drone.
+    view: [-150, 24]
+    show:
+      - drone: {propellers: false}
+      - card: {turn: -90, off: drone.card, away: 45, grow: 1.6}
+
+  - do: Unplug the iPhone from the Mac and connect it to the remote controller, with the screen unlocked. DJI Fly opens by itself and takes the drone, so close it every time and open Brickgauge.
+    right:
+      say: Brickgauge is open
+      show: [remote]
+      screens: {remote.screen: Brickgauge}
+    wrong:
+      say: DJI Fly is open
+      show: [remote]
+      screens: {remote.screen: DJI Fly}
+
+  - do: Hang up the sheet with its middle 1.2 to 1.5 m above the floor. Put the drone on a box, 2 m from the sheet, with its camera towards the sheet.
+    view: [-42, 20]
+    show:
+      - wall: {width: 1500, height: 1300, sheet_height: 800, bricks: few, turn: 90}
+      - crate: {right_of: wall, gap: 1100}
+      - drone: {propellers: false, turn: 180, on: crate, grow: 1.7}
+    sizes:
+      - {from: wall.middle, to: drone.camera, text: 2 m}
+
+  - do: Switch the remote controller and the drone on. Run the command and do what the Mac says.
+    run: uv run brickgauge fly --rehearse
+    warn:
+      - If the Mac asks whether to accept incoming connections, choose Allow.
+      - If the app does not find the Mac, type the address of the Mac in the app. In Terminal "ipconfig getifaddr en0" prints it.
+    show:
+      - laptop
+      - remote: {right_of: laptop, gap: 70}
+    screens: {laptop.screen: "Switch the\ndrone on", remote.screen: Brickgauge}
+
+  - do: On the iPhone tap "The propellers are off", then press "Hold to start" for one second. The motors turn and the drone stays on the box. Touch nothing.
+    warn: If an orange line stays that begins with "Could not read" or "Could not change", read phone/README.md before you go outside.
+    show: [remote]
+    screens: {remote.screen: "Hold\nto start"}
+
+  - do: The Mac prints "The rehearsal went well" and the distance to the sheet. Measure it with the tape measure, from the lens to the sheet.
+    ok: The two numbers are the same, within 10 cm.
+    warn:
+      - If they are not, print the sheet again at 100% and start again.
+      - If the Mac prints "Cannot fly", it also says why. Put that right and rehearse again.
+    wait: If the Mac asks for the cable, connect the drone with the USB-C cable while it is on.
+    show:
+      - laptop
+      - measure: {length: 200, before: laptop, gap: 60, at: [60, 0, 0]}
+    screens: {laptop.screen: "From the lens\nto the sheet:\n2.02 m"}
+
+  - do: Rehearse nine more times. When the Mac prints "Photo 2 of", stop it in a different way each time. Number 6 is done on the Mac, where you switch the Wi-Fi off. After each stop move the left stick, and the height on the iPhone must change.
+    warn:
+      - The numbers are those of phone/README.md, which says what must happen. If something is different, do not fly.
+      - If the height does not change, turn the flight mode switch and try again. If it still does not change, do not fly.
+      - If the motors do not stop, switch the drone off with its own button.
+    wait:
+      - After each rehearsal pull the left stick down until the motors stop. Then switch the drone off for ten seconds, with the app open, and switch it on again.
+      - After the last one open DJI Fly with the drone on. Under Safety check what the drone does when it loses the signal. It must be the same as before, usually return to home. Then close DJI Fly.
+    wide: true
+    show: [remote]
+    screens: {remote.screen: STOP}
+    names:
+      remote.stick_left: 1. Move a stick
+      remote.screen: 2. Press STOP
+      remote.mode_switch: 3. Turn the flight mode switch (Cine, Normal, Sport)
+      remote.pause: 4. Press pause
+      remote.cable_plug: 7. Unplug the cable
+      remote.rc_power: 8. Switch the remote controller off
+      remote.phone: "5. Leave the app\n9. Close the app completely"
+
+  - section: Before you go outside
+
+  - do: Register as a drone operator in your country. Put your operator number on the drone. In the EU that is only the part before the hyphen.
+    warn: Look at the drone map of your country to see if you may fly there. Fly by day only.
+    show:
+      - drone: {propellers: false}
+    names:
+      drone.deck: Operator number
+
+  - section: On the lawn
+
+  - remember: To start it, wait until the list on the iPhone is empty and the yellow line is gone. Then press "Hold to start" for one second.
+    show: [remote]
+    screens: {remote.screen: "Hold\nto start"}
+
+  - remember: To stop it, move a stick. The drone stops and you fly it. If it does not answer, turn the flight mode switch.
+    show: [remote]
+    names:
+      remote.mode_switch: Flight mode switch
+    arrows:
+      - {from: remote.stick_right, go: [0, 45, 0]}
+
+  - do: With the drone switched off, put the propellers back on. Those with the mark go on the arms with the mark.
+    wide: true
+    show: [drone]
+    zooms:
+      - at: drone.motor_front_left
+        size: 64
+        view: [-90, 84]
+        text: Without the mark
+      - at: drone.motor_front_right
+        size: 64
+        view: [-90, 84]
+        text: With the mark
+        rings: [drone.mark_arm_front_right, drone.mark_propeller_front_right]
+
+  - do: Find a flat lawn with 10 m free on every side, on a day without wind. Put the drone on the ground and stand 5 m behind it.
+    show:
+      - person: {pose: hold, item: pendant}
+      - drone: {right_of: person, gap: 1500, grow: 2.6}
+    sizes:
+      - {from: person.bottom, to: drone.bottom, text: 5 m}
+
+  - do: Make three flights. In the first touch nothing. In the second move a stick during a move, then land by hand. In the third close the app completely during a move, then take over with a stick and land.
+    run: uv run brickgauge nudge
+    ok: After the first flight the Mac prints "The drone goes where it is asked". After the other two it prints "Cannot fly", and that is right.
+    warn:
+      - The first flight goes 1.6 m to the right and back, 1.6 m forward and back, 0.6 m up and down, turns 45 degrees both ways and lands. If its moves are longer or shorter, do not take it to a wall.
+      - If the sticks do nothing, turn the flight mode switch. If they still do nothing, open the app again.
+      - If the drone goes on for more than 1 m in the third flight, or the sticks do nothing while the app is closed, do not take it to a wall.
+    show: [remote]
+    names:
+      remote.stick_left: Second flight
+      remote.screen: Third flight
+
+  - section: At the wall
+
+  - do: Hang the sheet on the wall that you want to measure, with its middle 1.2 to 1.5 m above the ground. Mark a line on the ground 1.5 m from the wall.
+    view: [-42, 20]
+    show:
+      - wall: {width: 1900, height: 1700, sheet_height: 950, bricks: few, turn: 90}
+      - block: {as: line, x: 40, y: 1900, z: 4, right_of: wall, gap: 700, tone: dark}
+    sizes:
+      - {from: wall.bottom_right, to: line.back, text: 1.5 m}
+
+  - do: Hold the drone in your hand 3 m from the sheet until the Mac says where it is. Walk along the wall, and the numbers must follow you. Then leave the drone on a chair for a minute, and they must stand still.
+    run: uv run brickgauge carry
+    warn:
+      - The motors do not turn. Do not touch the sticks.
+      - If the Mac prints only "lost" at 3 m, go nearer until it finds the sheet, but never nearer than 2 m. The drone will start from there.
+      - If the numbers do not follow you, if they move while the drone stands still, or if the Mac prints "lost" for more than a moment, do not fly at this wall.
+    wait: Fly at the wall within 12 hours of the flights on the lawn. After that the program refuses.
+    view: [-42, 20]
+    show:
+      - wall: {width: 1900, height: 1700, sheet_height: 950, bricks: few, turn: 90}
+      - person: {right_of: wall, gap: 1500, pose: reach, flip: true}
+      - drone: {turn: 180, held_by: person, grow: 2}
+    sizes:
+      - {from: wall.middle, to: drone.camera, text: 3 m}
+
+  - do: Put the drone on the ground 3 m from the sheet, with its camera towards the sheet. Clear a strip in front of the wall, 8 m deep and 1.5 m to the left and to the right of the sheet.
+    run: uv run brickgauge fly --distance 3 --left 0.5 --right 0.5 --up 0.5 --down 0.5
+    ok: The drone takes its photos and lands by itself.
+    warn: If it crosses the line on the ground, move a stick and bring it back.
+    right:
+      say: Stand to the side, outside the strip, where you see the drone above the line.
+      view: [-42, 20]
+      show:
+        - wall: {width: 1900, height: 1700, sheet_height: 950, bricks: few, turn: 90}
+        - block: {as: line, x: 40, y: 1900, z: 4, right_of: wall, gap: 700, tone: dark}
+        - drone: {turn: 180, right_of: wall, gap: 1300, grow: 2}
+        - person: {right_of: wall, gap: 1500, at: [0, 1000, 0], pose: hold, item: pendant}
+      sizes:
+        - {from: wall.foot, to: drone.bottom, text: 3 m}
+    wrong:
+      say: Never behind it. The drone backs away when it is too near to the wall.
+      view: [-42, 20]
+      show:
+        - wall: {width: 1900, height: 1700, sheet_height: 950, bricks: few, turn: 90}
+        - drone: {turn: 180, right_of: wall, gap: 1300, grow: 2}
+        - person: {right_of: drone, gap: 400, pose: hold, item: pendant, face: flat}
+
+  - do: Connect the drone to the Mac. The program copies the photos and measures the wall.
+    warn: If the Mac does not see it, switch the drone on or use the card.
+    show:
+      - laptop
+      - drone: {right_of: laptop, gap: 120, turn: 90}
+    link: [[laptop.usb_right, drone.usb]]
+    screens: {laptop.screen: wall.jpg}
